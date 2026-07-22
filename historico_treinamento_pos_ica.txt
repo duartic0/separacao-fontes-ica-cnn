@@ -1,0 +1,15 @@
+Resumo do Treinamento - Total Áudios: 200
+----------------------------------------
+Época 1 | Loss Treino: 0.4675 | Loss Validação: 0.2621
+Época 2 | Loss Treino: 0.2713 | Loss Validação: 0.2399
+Época 3 | Loss Treino: 0.2435 | Loss Validação: 0.2217
+Época 4 | Loss Treino: 0.2215 | Loss Validação: 0.2135
+Época 5 | Loss Treino: 0.2298 | Loss Validação: 0.2024
+Época 6 | Loss Treino: 0.2055 | Loss Validação: 0.1966
+Época 7 | Loss Treino: 0.2185 | Loss Validação: 0.2139
+Época 8 | Loss Treino: 0.2140 | Loss Validação: 0.1490
+Época 9 | Loss Treino: 0.1943 | Loss Validação: 0.1774
+Época 10 | Loss Treino: 0.1961 | Loss Validação: 0.1997
+----------------------------------------
+
+RESULTADO FINAL: MSE Médio no Conjunto de Teste = 0.1322

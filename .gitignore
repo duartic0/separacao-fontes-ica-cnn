@@ -1,0 +1,17 @@
+# Ambiente virtual
+.venv/
+
+# Cache do Python
+__pycache__/
+*.pyc
+
+# Datasets e áudio (grandes demais para o GitHub, não versionar)
+audios_isolados/
+dataset_final/
+dataset_pos_ica/
+partituras_mscz/
+partituras_xml/
+*.wav
+
+# Modelos treinados (binários grandes)
+*.pth

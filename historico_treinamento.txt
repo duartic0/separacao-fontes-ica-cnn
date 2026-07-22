@@ -1,0 +1,15 @@
+Resumo do Treinamento 
+----------------------------------------
+Época 1 | Loss Treino: 0.6197 | Loss Validação: 0.2978
+Época 2 | Loss Treino: 0.2888 | Loss Validação: 0.2282
+Época 3 | Loss Treino: 0.2287 | Loss Validação: 0.1243
+Época 4 | Loss Treino: 0.1997 | Loss Validação: 0.1602
+Época 5 | Loss Treino: 0.1875 | Loss Validação: 0.1217
+Época 6 | Loss Treino: 0.1725 | Loss Validação: 0.1475
+Época 7 | Loss Treino: 0.1709 | Loss Validação: 0.1044
+Época 8 | Loss Treino: 0.1497 | Loss Validação: 0.1109
+Época 9 | Loss Treino: 0.1412 | Loss Validação: 0.1136
+Época 10 | Loss Treino: 0.1474 | Loss Validação: 0.1069
+----------------------------------------
+
+RESULTADO FINAL: MSE Médio no Conjunto de Teste = 0.1220
