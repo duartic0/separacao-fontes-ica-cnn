@@ -8,7 +8,7 @@ import torch
 from integracaoDosMet import separar_com_ica, separar_com_cnn, avaliar_separacao
 
 PASTA_DATASET = r".\dataset_final"
-ARQUIVO_SAIDA_CSV = "resultados_lote.csv"
+ARQUIVO_SAIDA_CSV = "resultados/resultados_lote.csv"
 
 def carregar_mistura_crua(caminho_mistura):
     """Lê a mistura estéreo tal como ela é (mic1/mic2), sem nenhum pré-processamento."""

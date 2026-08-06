@@ -24,7 +24,7 @@ def avaliar_separacao(referencias, estimativas, nomes_referencias, nomes_estimat
     print("(SDR = qualidade geral | SIR = quanto do outro instrumento vazou | SAR = artefatos introduzidos)\n")
     return sdr, sir, sar, perm
 
-def separar_audio(caminho_mistura, caminho_modelo="modelo_bss_hibrido.pth"):
+def separar_audio(caminho_mistura, caminho_modelo="modelos/modelo_bss_hibrido.pth"):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print("Preparando o estúdio mágico...")
 

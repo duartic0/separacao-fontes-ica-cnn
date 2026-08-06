@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<title>Resumo: SA-SDR + PIT na separacao de fontes</title>
+<style>
+  @page { size: A4; margin: 2cm; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.5;
+    color: #1a1a1a;
+    max-width: 100%;
+  }
+  h1 { font-size: 20pt; border-bottom: 2px solid #333; padding-bottom: 6px; }
+  h2 { font-size: 15pt; margin-top: 28px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  h3 { font-size: 12.5pt; margin-top: 20px; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 12px 0 20px;
+    font-size: 10pt;
+  }
+  th, td {
+    border: 1px solid #999;
+    padding: 6px 10px;
+    text-align: left;
+  }
+  th { background-color: #eee; font-weight: 600; }
+  code {
+    background-color: #f2f2f2;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: "Consolas", monospace;
+    font-size: 9.5pt;
+  }
+  strong { color: #000; }
+  hr { border: none; border-top: 1px solid #ccc; margin: 24px 0; }
+</style>
+</head>
+<body>
+<h1>Resumo: SA-SDR + PIT na separação de fontes (trompete/violino)</h1>
+<h2>1. Contexto</h2>
+<p>Em revisão dos resultados iniciais (CNN treinada com MSE em máscaras log-magnitude), os
+professores apontaram desempenho baixo em toda parte com rede neural e sugeriram duas mudanças
+na função custo:</p>
+<ol>
+<li><strong>SA-SDR</strong> (Source-Aggregated SDR, von Neumann et al., <em>"SA-SDR: A Novel Loss Function for
+   Separation of Meeting Style Data"</em>, arXiv:2110.15581) — soma as energias dos instrumentos antes
+   do log, em vez de tirar a média de SDRs individuais. Isso corrige um desbalanceamento de
+   gradiente entre saídas (a saída já bem separada domina o gradiente na agregação simples).</li>
+<li><strong>PIT</strong> (Permutation Invariant Training) — resolve, por amostra, qual saída da rede corresponde
+   a qual referência, em vez de uma correspondência fixa.</li>
+</ol>
+<h2>2. Resultados de referência (antes desta rodada de mudanças)</h2>
+<table>
+<thead>
+<tr>
+<th>Pipeline</th>
+<th>Trompete (SDR)</th>
+<th>Violino (SDR)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CNN (mistura crua) — MSE</td>
+<td>8.89 ± 1.99 dB</td>
+<td>16.01 ± 2.19 dB</td>
+</tr>
+<tr>
+<td>ICA sozinho</td>
+<td>44.34 ± 10.28 dB</td>
+<td>32.88 ± 6.34 dB</td>
+</tr>
+<tr>
+<td>Integrado (ICA→CNN, sem retreino)</td>
+<td>-2.77 ± 8.48 dB</td>
+<td>10.54 ± 6.28 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA — MSE</td>
+<td>-1.82 ± 11.09 dB</td>
+<td>17.66 ± 9.43 dB</td>
+</tr>
+</tbody>
+</table>
+<p><em>Avaliação: <code>mir_eval.separation.bss_eval_sources</code>, 200 amostras sintéticas, trompete + violino.</em></p>
+<h2>3. Implementação de SA-SDR + PIT</h2>
+<ul>
+<li><strong><code>dataset.py</code></strong>: <code>IC_BSS_Dataset</code> passou a devolver também as formas de onda alvo (<code>tpt_wave</code>,
+  <code>vln_wave</code>), além das magnitudes já existentes — necessário porque SA-SDR é calculado no domínio
+  do tempo, não no domínio da máscara.</li>
+<li><strong><code>treino.py</code></strong>: <code>calcular_loss_batch</code> foi reescrita — reconstrói a forma de onda estimada via
+  ISTFT diferenciável (usando a fase da mistura como aproximação, mesma prática já usada na
+  inferência), calcula SA-SDR (soma de energias, Eq. 9 do paper) e, com PIT, tenta as duas
+  permutações possíveis entre as 2 saídas da rede e os 2 alvos, usando a de maior SDR agregado.</li>
+<li>Parâmetros adicionados a <code>treinar_modelo</code>: <code>num_epocas</code>, <code>usar_pit</code>, <code>classe_modelo</code>,
+  <code>pasta_mix_referencia</code>, <code>usar_fase_referencia</code> — todos com defaults que preservam o
+  comportamento original.</li>
+</ul>
+<h2>4. Resultado: CNN em dados crus (mistura estéreo bruta)</h2>
+<table>
+<thead>
+<tr>
+<th>Versão</th>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MSE (original)</td>
+<td>8.89 ± 1.99 dB</td>
+<td>16.01 ± 2.19 dB</td>
+</tr>
+<tr>
+<td>SA-SDR + PIT, 10 épocas</td>
+<td>-5.81 ± 3.27 dB</td>
+<td>4.22 ± 4.96 dB</td>
+</tr>
+<tr>
+<td><strong>SA-SDR + PIT, 40 épocas</strong></td>
+<td><strong>10.13 ± 2.06 dB</strong></td>
+<td><strong>17.30 ± 2.34 dB</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Conclusão</strong>: com épocas suficientes, SA-SDR + PIT <strong>supera o MSE</strong> nos dois instrumentos, com
+desvio padrão menor. A tentativa de 10 épocas piorou porque a loss ainda não tinha convergido —
+o objetivo SA-SDR (log de uma razão de energias) tem uma superfície de otimização mais difícil que
+o MSE em máscara, precisando de mais iterações. Isso confirma diretamente a sugestão dos
+professores para essa via.</p>
+<h2>5. Resultado: CNN pós-ICA (entrada pré-separada pelo ICA) — investigação completa</h2>
+<p>Esta parte não teve um resultado imediato; foi necessário um processo de diagnóstico em várias
+etapas, todas registradas aqui porque documentam um raciocínio científico válido mesmo onde a
+correção final não "resolveu" o problema por completo.</p>
+<h3>5.1 Primeira tentativa (SA-SDR + PIT, 40 épocas, dataset pós-ICA original)</h3>
+<table>
+<thead>
+<tr>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-18.62 ± 23.77 dB</td>
+<td>25.17 ± 17.70 dB</td>
+</tr>
+</tbody>
+</table>
+<p>Desempenho ruim e <strong>instável</strong> (desvio padrão de ~24 dB). Hipótese inicial: o PIT estaria
+compensando mal a ambiguidade de permutação do ICA (canais de saída em ordem "aleatória" por
+design, decisão tomada anteriormente no projeto).</p>
+<h3>5.2 Diagnóstico (sem retreinar — só inspeção do checkpoint já treinado)</h3>
+<ul>
+<li>Testamos a hipótese acima capturando, via <code>mir_eval</code>, qual saída da rede batia com qual
+  instrumento em cada amostra, e comparando com a identidade real dos canais do ICA.</li>
+<li><strong>Achado 1</strong>: a ordem dos canais do ICA <strong>não é aleatória</strong> — é enviesada em <strong>85.5%/14.5%</strong>
+  (o FastICA converge de forma consistente, não arbitrária, dado as estatísticas de cada
+  instrumento). A premissa de design original ("manter ordem bruta e aleatória") estava
+  parcialmente equivocada.</li>
+<li><strong>Achado 2</strong>: a rede acompanhava a identidade real da entrada em <strong>100%</strong> das amostras — não
+  era um viés fixo ignorando a entrada.</li>
+<li><strong>Achado 3</strong> (a causa real, na época): um dos dois "ramos" de saída da rede (<code>mascaras[2:4]</code>)
+  tinha <strong>máscaras quase constantes</strong> entre áudios diferentes (colapso de treino) — resultado
+  bem documentado como falha comum de PIT com múltiplas saídas.</li>
+</ul>
+<h3>5.3 Correção 1 — remover o PIT (correspondência fixa)</h3>
+<table>
+<thead>
+<tr>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-27.69 ± 7.17 dB</td>
+<td>-7.65 ± 4.01 dB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Piorou.</strong> As 4 máscaras colapsaram (antes só 2). Isso refutou a hipótese de que o PIT causava o
+colapso — na verdade o PIT estava mantendo pelo menos 1 ramo funcional.</p>
+<h3>5.4 Correção 2 — PIT + penalidade anti-colapso</h3>
+<p>Adicionado um termo à loss que penaliza máscaras cuja média espacial varia pouco entre amostras
+diferentes do batch (<code>calcular_penalidade_colapso</code> em <code>treino.py</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-19.19 ± 23.56 dB</td>
+<td>25.07 ± 17.22 dB</td>
+</tr>
+</tbody>
+</table>
+<p>Confirmado via inspeção: as 4 máscaras voltaram a variar de verdade. <strong>Mas o SDR não mudou.</strong> Isso
+provou que o colapso de máscara era um <strong>sintoma</strong>, não a causa raiz — a causa real era o próprio
+desalinhamento 85.5%/14.5% na entrada, que nenhuma regularização de máscara resolve.</p>
+<h3>5.5 Correção 3 (final) — reordenar o dataset pós-ICA de forma consistente</h3>
+<p>Reaproveitando os canais do ICA já calculados (sem recomputar FastICA), cada amostra foi
+reordenada uma única vez, usando o ground truth, para que <strong>canal_0 = Trompete sempre</strong>
+(<code>5_reordenar_dataset_pos_ica.py</code>; 171/200 amostras precisaram trocar de canal — bate exatamente
+com o padrão majoritário identificado). Retreinado com SA-SDR + PIT no dataset reordenado.</p>
+<table>
+<thead>
+<tr>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>-7.70 ± 0.73 dB</strong></td>
+<td><strong>-2.65 ± 5.41 dB</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>O desvio padrão do trompete caiu de ~24 dB para 0.73 dB</strong> — a instabilidade catastrófica
+desapareceu, confirmando que a causa raiz estava corretamente identificada. Mas a qualidade
+absoluta continua abaixo do ICA sozinho e da CNN em dados crus.</p>
+<h2>6. Segunda rodada: por que a CNN piora tanto a saída (já boa) do ICA?</h2>
+<p>Numa segunda reunião, os professores aceitaram que melhorar o pós-ICA é difícil, mas estranharam
+algo mais específico: a rede pega a saída do ICA — que já é muito boa sozinha (44.34 ± 10.28 dB
+trompete, 32.88 ± 6.34 dB violino) — e <strong>piora drasticamente</strong> esse resultado, em vez de refiná-lo.
+Isso acontecia nas duas versões testadas até então (MSE e SA-SDR+PIT reordenado). Sugeriram
+conexões residuais, citando um paper de restauração de imagem que, na leitura conjunta, <strong>não
+ablate</strong> conexão residual vs. não-residual — só compara MSE vs. SSIM como loss, sempre com a mesma
+arquitetura residual. Ainda assim, testamos a sugestão primeiro (por ordem hierárquica), e só
+depois uma hipótese própria sobre a fase usada na reconstrução.</p>
+<h3>6.1 Etapa 1 — Conexões residuais (sugestão dos professores)</h3>
+<p>Generalizamos o bloco <code>BlocoTCNHibrido</code> num bloco residual padrão (He et al., 2016): atalho de
+identidade quando os canais batem, atalho com convolução 1×1 quando não batem (<code>BlocoTCNResidual</code>,
+<code>ModeloBSS_Residual</code> em <code>treino.py</code>). Mesma receita de treino (SA-SDR+PIT, 40 épocas, dataset
+reordenado) — só a arquitetura muda.</p>
+<table>
+<thead>
+<tr>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-1.69 ± 3.15 dB</td>
+<td>-23.69 ± 5.24 dB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Resultado misto e não uniforme</strong>: o trompete melhorou bastante frente à linha de base
+(-7.70 → -1.69 dB), mas o violino colapsou (-2.65 → -23.69 dB). Conexões residuais sozinhas não
+resolvem o problema relatado pelos professores — trocam uma fraqueza por outra.</p>
+<h3>6.2 Etapa 2 — Fase da mistura crua em vez da fase da saída do ICA (hipótese própria)</h3>
+<p><strong>Hipótese</strong>: a loss SA-SDR reconstrói áudio via ISTFT usando uma fase aproximada. No pipeline
+pós-ICA, essa fase vinha da própria saída do ICA — já alterada pela matriz de separação, portanto
+uma aproximação pior da fase real de cada instrumento do que a fase da mistura crua original (a
+mesma aproximação que já funciona bem no pipeline de dados crus). O MSE original nunca sofria disso
+porque nunca reconstruía áudio durante o treino (comparava só magnitude).</p>
+<p><strong>Mudança</strong>: <code>dataset.py</code> passou a aceitar <code>pasta_mix_referencia</code>, carregando também a mistura crua
+original (<code>dataset_final/mix_{id}.wav</code>) por amostra — mesma duração exata da entrada pós-ICA (ICA
+não altera duração) — e expondo sua fase como <code>mix_phase_referencia</code>. <code>treino.py</code> ganhou
+<code>usar_fase_referencia</code> em <code>calcular_loss_batch</code>/<code>treinar_modelo</code>, usando essa fase de referência em
+vez da fase da própria entrada na reconstrução ISTFT. Mesma arquitetura original (<code>ModeloBSS_Hibrido</code>,
+sem residual) para isolar essa única variável. <code>integracaoDosMet.py</code> (<code>separar_com_cnn</code>) e
+<code>avaliar_pos_ica_lote.py</code> foram ajustados da mesma forma para a fase de referência valer também na
+inferência/avaliação — sem isso, o resultado avaliado não bateria com a condição de treino.</p>
+<table>
+<thead>
+<tr>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>11.24 ± 1.74 dB</strong></td>
+<td><strong>17.62 ± 2.41 dB</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Resultado decisivo</strong>: salto de -7.70/-2.65 dB (linha de base pós-ICA) para 11.24/17.62 dB —
+supera até a CNN em dados crus (10.13/17.30 dB) e o MSE pós-ICA original (que tinha desvio padrão
+de ~10 dB), com desvio padrão baixo e estável nos dois instrumentos. Confirma a hipótese: o
+problema apontado pelos professores (a CNN destruindo o resultado do ICA) era, em grande parte, um
+artefato da fase usada para reconstrução durante o treino — não uma limitação fundamental de usar
+uma CNN depois do ICA.</p>
+<h2>7. Experimento adicional: aprofundar a CNN em dados crus (sem mexer na loss)</h2>
+<p>Com a integração ICA→CNN considerada encerrada (resultado plausível, seção 5), testamos se
+<strong>mudar a arquitetura</strong> (mais camadas, sem tocar na loss) melhora a CNN em dados crus, já que o
+ICA sozinho ainda é muito superior (44.34/32.88 dB vs. 10.13/17.30 dB da CNN).</p>
+<p><strong>Avaliação prévia (antes de implementar)</strong>: a expectativa era de ganho pequeno, não de fechar
+essa distância — a mistura deste dataset é sintética, linear, instantânea e sem ruído, o cenário
+em que o ICA é matematicamente quase ótimo por construção. Isso não é uma limitação de capacidade
+da rede; é uma vantagem estrutural do método clássico nesse problema específico. Com apenas 200
+amostras no dataset, mais parâmetros também arriscam overfitting.</p>
+<p><strong>Mudança implementada</strong>: nova classe <code>ModeloBSS_Profundo</code> (<code>treino.py</code>) — mesma arquitetura
+<code>ModeloBSS_Hibrido</code>, com 1 bloco a mais de dilatação (dilatação 16, mantendo 64 canais por mais
+tempo em vez de já cair pra 32). Custo computacional ~1.5x, não ~4x (evitou alargar canais, que
+escalaria o custo por camada de forma muito mais cara). Treinado com a mesma receita (SA-SDR+PIT,
+40 épocas) que já funcionava bem.</p>
+<table>
+<thead>
+<tr>
+<th>Versão</th>
+<th>Trompete</th>
+<th>Violino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SA-SDR+PIT (4 blocos, raso)</td>
+<td>10.13 ± 2.06 dB</td>
+<td>17.30 ± 2.34 dB</td>
+</tr>
+<tr>
+<td><strong>SA-SDR+PIT (5 blocos, profundo)</strong></td>
+<td><strong>10.23 ± 1.71 dB</strong></td>
+<td><strong>17.31 ± 2.23 dB</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Resultado: melhora de +0.10 dB / +0.01 dB — dentro do ruído estatístico, não uma melhora real.</strong>
+Confirma a avaliação prévia: a distância pro ICA (~34 dB / ~15 dB) é estrutural, não uma questão
+de capacidade da rede. Esse é um resultado negativo, mas científico e defensável — descarta com
+dado real a hipótese de "falta capacidade", reforçando que a explicação correta é a vantagem
+matemática do ICA nesse cenário sintético ideal.</p>
+<h2>8. Tabela final consolidada</h2>
+<table>
+<thead>
+<tr>
+<th>Pipeline</th>
+<th>Trompete (SDR)</th>
+<th>Violino (SDR)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ICA sozinho</td>
+<td>44.34 ± 10.28 dB</td>
+<td>32.88 ± 6.34 dB</td>
+</tr>
+<tr>
+<td>CNN (dados crus), SA-SDR+PIT, profundo (5 blocos)</td>
+<td>10.23 ± 1.71 dB</td>
+<td>17.31 ± 2.23 dB</td>
+</tr>
+<tr>
+<td>CNN (dados crus), SA-SDR+PIT, raso (4 blocos)</td>
+<td>10.13 ± 2.06 dB</td>
+<td>17.30 ± 2.34 dB</td>
+</tr>
+<tr>
+<td>CNN (dados crus), MSE</td>
+<td>8.89 ± 1.99 dB</td>
+<td>16.01 ± 2.19 dB</td>
+</tr>
+<tr>
+<td><strong>CNN pós-ICA, SA-SDR+PIT, fase da mistura crua</strong></td>
+<td><strong>11.24 ± 1.74 dB</strong></td>
+<td><strong>17.62 ± 2.41 dB</strong></td>
+</tr>
+<tr>
+<td>Integrado (ICA→CNN, sem retreino)</td>
+<td>-2.77 ± 8.48 dB</td>
+<td>10.54 ± 6.28 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA, MSE</td>
+<td>-1.82 ± 11.09 dB</td>
+<td>17.66 ± 9.43 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA, SA-SDR+PIT, residual</td>
+<td>-1.69 ± 3.15 dB</td>
+<td>-23.69 ± 5.24 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA, SA-SDR+PIT, dataset reordenado</td>
+<td>-7.70 ± 0.73 dB</td>
+<td>-2.65 ± 5.41 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA, SA-SDR+PIT (ordem original)</td>
+<td>-18.62 ± 23.77 dB</td>
+<td>25.17 ± 17.70 dB</td>
+</tr>
+</tbody>
+</table>
+<h2>9. Conclusões para o relatório</h2>
+<ol>
+<li><strong>SA-SDR + PIT é uma melhoria real e validada</strong> para a CNN treinada na mistura crua — supera o
+   MSE nos dois instrumentos, desde que treinada por épocas suficientes (a superfície de
+   otimização é mais difícil que a do MSE em máscara).</li>
+<li><strong>A causa raiz de a CNN "destruir" a saída do ICA era, majoritariamente, a fase usada na
+   reconstrução durante o treino, não a arquitetura.</strong> Conexões residuais (sugestão dos
+   professores) deram um resultado misto (melhoraram o trompete, colapsaram o violino). Trocar a
+   fase da própria saída do ICA pela fase da mistura crua original (hipótese própria, testada
+   depois por ordem hierárquica) resolveu o problema de forma decisiva: 11.24/17.62 dB, superando
+   inclusive a CNN em dados crus.</li>
+<li><strong>O processo de diagnóstico em si é um resultado científico defensável</strong>: da inconsistência de
+   ordem dos canais do ICA (desvio padrão de ~24 dB para 0.73 dB) até a causa da fase (desvio
+   padrão final de ~2 dB, SDR positivo e competitivo), cada etapa eliminou uma hipótese concreta
+   com dados, em vez de "tentar mais uma coisa".</li>
+<li><strong>Recomendação prática</strong>: a CNN pós-ICA com fase da mistura crua é hoje a melhor variante da
+   integração ICA→CNN, competitiva com a CNN em dados crus; o ICA sozinho continua superior em
+   valor absoluto neste cenário sintético sem ruído, mas a integração deixou de ser uma piora
+   drástica para se tornar uma abordagem válida.</li>
+<li><strong>Aumentar a arquitetura da CNN (mais camadas) não fecha a distância pro ICA</strong> (+0.10 dB,
+   dentro do ruído) — evidência de que a vantagem do ICA nesse cenário sintético é estrutural
+   (mistura linear/instantânea/sem ruído, o caso ideal pra ICA), não uma limitação de capacidade
+   da rede.</li>
+</ol>
+<h2>10. Arquivos relevantes (para reprodutibilidade)</h2>
+<ul>
+<li><code>treino.py</code>, <code>dataset.py</code> — implementação de SA-SDR + PIT, <code>ModeloBSS_Residual</code> (conexões
+  residuais), <code>ModeloBSS_Profundo</code> (arquitetura mais profunda), fase de referência
+  (<code>usar_fase_referencia</code>/<code>pasta_mix_referencia</code>)</li>
+<li><code>treino_sasdr.py</code>, <code>treino_pos_ica_sasdr.py</code> — treino com SA-SDR+PIT (dados crus / pós-ICA)</li>
+<li><code>treino_pos_ica_sasdr_sem_pit.py</code> — experimento sem PIT (refutado)</li>
+<li><code>5_reordenar_dataset_pos_ica.py</code>, <code>treino_pos_ica_sasdr_ordenado.py</code> — correção da ordem dos
+  canais do ICA</li>
+<li><code>treino_pos_ica_residual.py</code> — Etapa 1, conexões residuais</li>
+<li><code>treino_pos_ica_fase_crua.py</code> — Etapa 2, fase da mistura crua (resultado final decisivo)</li>
+<li><code>treino_profundo.py</code> — treino da arquitetura mais profunda (dados crus)</li>
+<li><code>diagnostico_permutacao_pos_ica.py</code>, <code>inspecionar_mascaras_pos_ica.py</code> — scripts de diagnóstico</li>
+<li><code>integracaoDosMet.py</code>, <code>avaliar_lote.py</code>, <code>avaliar_pos_ica_lote.py</code>, <code>avaliar_sasdr.py</code> —
+  avaliação em lote (<code>mir_eval</code>), com suporte a fase de referência</li>
+<li><code>resultados_*.csv</code> — resultados por amostra de cada variante testada</li>
+</ul>
+</body>
+</html>

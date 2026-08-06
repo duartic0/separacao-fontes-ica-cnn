@@ -1,0 +1,45 @@
+Resumo do Treinamento - Total Áudios: 200
+----------------------------------------
+Época 1 | Loss Treino: 2.6443 | Loss Validação: -0.3668
+Época 2 | Loss Treino: -0.8269 | Loss Validação: -3.3597
+Época 3 | Loss Treino: -1.9480 | Loss Validação: -3.3667
+Época 4 | Loss Treino: -1.9254 | Loss Validação: -3.1260
+Época 5 | Loss Treino: -1.9398 | Loss Validação: -3.6819
+Época 6 | Loss Treino: -2.2260 | Loss Validação: -3.0279
+Época 7 | Loss Treino: -1.9826 | Loss Validação: -3.1671
+Época 8 | Loss Treino: -1.9973 | Loss Validação: -3.5211
+Época 9 | Loss Treino: -2.1187 | Loss Validação: -3.4742
+Época 10 | Loss Treino: -2.0348 | Loss Validação: -2.9723
+Época 11 | Loss Treino: -2.2031 | Loss Validação: -3.8533
+Época 12 | Loss Treino: -2.0934 | Loss Validação: -3.4795
+Época 13 | Loss Treino: -2.1857 | Loss Validação: -3.6541
+Época 14 | Loss Treino: -2.0646 | Loss Validação: -3.3708
+Época 15 | Loss Treino: -2.1086 | Loss Validação: -3.3771
+Época 16 | Loss Treino: -2.1245 | Loss Validação: -2.6251
+Época 17 | Loss Treino: -2.0333 | Loss Validação: -3.1995
+Época 18 | Loss Treino: -1.9486 | Loss Validação: -3.3891
+Época 19 | Loss Treino: -2.1808 | Loss Validação: -3.3672
+Época 20 | Loss Treino: -2.0937 | Loss Validação: -2.9495
+Época 21 | Loss Treino: -2.0428 | Loss Validação: -3.3837
+Época 22 | Loss Treino: -2.0805 | Loss Validação: -3.3119
+Época 23 | Loss Treino: -2.2178 | Loss Validação: -3.2969
+Época 24 | Loss Treino: -2.0349 | Loss Validação: -3.1775
+Época 25 | Loss Treino: -2.1129 | Loss Validação: -3.6427
+Época 26 | Loss Treino: -2.1387 | Loss Validação: -3.4019
+Época 27 | Loss Treino: -2.1950 | Loss Validação: -2.8027
+Época 28 | Loss Treino: -2.2547 | Loss Validação: -3.7761
+Época 29 | Loss Treino: -2.2095 | Loss Validação: -3.0370
+Época 30 | Loss Treino: -2.3330 | Loss Validação: -3.4890
+Época 31 | Loss Treino: -2.0647 | Loss Validação: -3.2719
+Época 32 | Loss Treino: -2.1476 | Loss Validação: -3.1539
+Época 33 | Loss Treino: -2.2169 | Loss Validação: -3.4307
+Época 34 | Loss Treino: -2.2419 | Loss Validação: -3.3356
+Época 35 | Loss Treino: -2.0382 | Loss Validação: -3.5807
+Época 36 | Loss Treino: -2.1465 | Loss Validação: -3.0700
+Época 37 | Loss Treino: -2.1344 | Loss Validação: -3.6883
+Época 38 | Loss Treino: -2.2318 | Loss Validação: -3.0104
+Época 39 | Loss Treino: -2.0912 | Loss Validação: -3.1560
+Época 40 | Loss Treino: -2.1956 | Loss Validação: -3.3095
+----------------------------------------
+
+RESULTADO FINAL: Loss SA-SDR (PIT) Médio no Conjunto de Teste = -0.3938

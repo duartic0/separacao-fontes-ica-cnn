@@ -5,6 +5,6 @@ if __name__ == "__main__":
     # e salvando em arquivos separados pra não sobrescrever o modelo original.
     treinar_modelo(
         folder_path=r".\dataset_pos_ica",
-        caminho_modelo="modelo_bss_pos_ica.pth",
-        caminho_log="historico_treinamento_pos_ica.txt",
+        caminho_modelo="modelos/modelo_bss_pos_ica.pth",
+        caminho_log="historicos_de_treinamento/historico_treinamento_pos_ica.txt",
     )

@@ -106,11 +106,11 @@ def separar_com_ica(caminho_mistura):
 #    AS DUAS FONTES DO ICA NO LUGAR DO MIC1/MIC2 DA MISTURA CRUA
 # =====================================================================
 
-def separar_com_cnn(entrada_np, sr, caminho_modelo="modelo_bss_hibrido.pth"):
+def separar_com_cnn(entrada_np, sr, caminho_modelo="modelos/modelo_bss_hibrido.pth", classe_modelo=ModeloBSS_Hibrido, entrada_fase_referencia_np=None):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print("[CNN] Carregando o modelo já treinado...")
 
-    modelo = ModeloBSS_Hibrido().to(device)
+    modelo = classe_modelo().to(device)
     modelo.load_state_dict(torch.load(caminho_modelo, map_location=device, weights_only=True))
     modelo.eval()
 
@@ -123,6 +123,12 @@ def separar_com_cnn(entrada_np, sr, caminho_modelo="modelo_bss_hibrido.pth"):
     magnitude = torch.abs(stft_complex)
     phase = torch.angle(stft_complex)
     log_magnitude = torch.log1p(magnitude * 10.0)
+
+    # Se fornecida, usa a fase de uma mistura de referência (ex: a mistura crua original)
+    # em vez da fase da própria entrada -- precisa bater com o que foi usado no treino.
+    if entrada_fase_referencia_np is not None:
+        referencia_wave = torch.from_numpy(entrada_fase_referencia_np.astype(np.float32)).unsqueeze(0).to(device)
+        phase = torch.angle(stft(referencia_wave))
 
     with torch.no_grad():
         mascaras = modelo(log_magnitude)

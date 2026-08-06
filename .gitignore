@@ -15,3 +15,6 @@ partituras_xml/
 
 # Modelos treinados (binários grandes)
 *.pth
+
+# Configuração pessoal do Claude Code (não é pra compartilhar/versionar)
+.claude/settings.local.json
