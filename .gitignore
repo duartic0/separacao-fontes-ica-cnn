@@ -18,3 +18,6 @@ partituras_xml/
 
 # Configuração pessoal do Claude Code (não é pra compartilhar/versionar)
 .claude/settings.local.json
+
+# Marcadores internos de progresso do orquestrador de retreino (nao sao resultado)
+historicos_de_treinamento/.done_*

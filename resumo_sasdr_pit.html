@@ -330,7 +330,70 @@ Confirma a avaliação prévia: a distância pro ICA (~34 dB / ~15 dB) é estrut
 de capacidade da rede. Esse é um resultado negativo, mas científico e defensável — descarta com
 dado real a hipótese de "falta capacidade", reforçando que a explicação correta é a vantagem
 matemática do ICA nesse cenário sintético ideal.</p>
-<h2>8. Tabela final consolidada</h2>
+<h2>8. Bug de checkpoint: o modelo salvo não era o de melhor validação</h2>
+<p>Ao revisar <code>treino.py</code> depois de fechar a seção 6, achamos um bug em <code>treinar_modelo</code>: durante o
+loop de épocas, o modelo já era salvo corretamente sempre que uma época batia o recorde de menor
+loss de validação. Mas havia uma linha extra <strong>depois</strong> do loop inteiro, salvando o modelo de novo,
+incondicionalmente — só que nesse ponto o objeto em memória tinha os pesos da <strong>última</strong> época
+treinada, não os da melhor. Como nenhuma cópia da melhor época ficava guardada à parte, essa linha
+final sobrescrevia (e destruía, sem chance de recuperação) o melhor checkpoint sempre que a última
+época não era a melhor — o que valia pra praticamente todo treino já feito, já que a loss de
+validação costuma piorar um pouco perto do fim.</p>
+<p><strong>Correção</strong>: removida a linha de salvamento incondicional; o <code>.pth</code> final agora é sempre o da
+melhor época de validação, como já devia ser desde o início.</p>
+<p><strong>Retreinamos</strong> (código já corrigido) todos os experimentos cujo checkpoint salvo era visivelmente
+diferente do de melhor época — exceto os dois de gap desprezível (CNN dados crus MSE original, e
+pós-ICA sem PIT) e o pós-ICA com ordem original do ICA (instável pelo dataset, não pelo checkpoint).</p>
+<table>
+<thead>
+<tr>
+<th>Experimento</th>
+<th>Antes (bug)</th>
+<th>Depois (corrigido)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CNN pós-ICA, fase da mistura crua</td>
+<td>11.24 ± 1.74 / 17.62 ± 2.41 dB</td>
+<td>10.43 ± 1.98 / 17.60 ± 2.36 dB</td>
+</tr>
+<tr>
+<td>CNN (dados crus), SA-SDR+PIT, raso</td>
+<td>10.13 ± 2.06 / 17.30 ± 2.34 dB</td>
+<td>9.57 ± 2.04 / 16.57 ± 2.26 dB</td>
+</tr>
+<tr>
+<td>CNN (dados crus), SA-SDR+PIT, profundo</td>
+<td>10.23 ± 1.71 / 17.31 ± 2.23 dB</td>
+<td>10.61 ± 1.71 / 17.64 ± 2.27 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA, SA-SDR+PIT, dataset reordenado</td>
+<td>-7.70 ± 0.73 / -2.65 ± 5.41 dB</td>
+<td>13.16 ± 1.01 / -22.20 ± 5.29 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA, SA-SDR+PIT, residual</td>
+<td>-1.69 ± 3.15 / -23.69 ± 5.24 dB</td>
+<td>-8.62 ± 0.85 / -2.51 ± 5.14 dB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Achado importante — instabilidade entre execuções</strong>: os pesos iniciais da rede não têm seed fixa
+(só a divisão treino/validação/teste é fixa), então cada retreino é uma execução nova, não um
+"replay" com o mesmo resultado e só o checkpoint corrigido. Para as CNNs de dados crus e para o
+pós-ICA com fase da mistura crua, os números antes/depois ficam próximos — o treino é estável e
+reproduzível. Mas nos dois pós-ICA que reconstroem com a fase da própria saída do ICA (dataset
+reordenado e residual), o resultado <strong>trocou drasticamente de instrumento</strong>: no reordenado, o
+trompete virou de -7.70 para +13.16 dB e o violino piorou de -2.65 para -22.20 dB; no residual, o
+oposto — trompete piorou (-1.69 → -8.62 dB) e violino melhorou (-23.69 → -2.51 dB). Ou seja, esses
+dois pipelines não convergem de forma consistente: a cada execução, um dos dois instrumentos "vence"
+e o outro colapsa, e qual dos dois é praticamente aleatório. A <strong>única</strong> variante pós-ICA que se
+mantém estável e competitiva nas duas execuções é a que usa a fase da mistura crua — mais uma
+evidência a favor da hipótese da seção 6.2 (a fase da própria saída do ICA, e não a arquitetura, é
+a causa raiz da instabilidade do pós-ICA).</p>
+<h2>9. Tabela final consolidada (números corrigidos)</h2>
 <table>
 <thead>
 <tr>
@@ -347,23 +410,23 @@ matemática do ICA nesse cenário sintético ideal.</p>
 </tr>
 <tr>
 <td>CNN (dados crus), SA-SDR+PIT, profundo (5 blocos)</td>
-<td>10.23 ± 1.71 dB</td>
-<td>17.31 ± 2.23 dB</td>
+<td>10.61 ± 1.71 dB</td>
+<td>17.64 ± 2.27 dB</td>
+</tr>
+<tr>
+<td><strong>CNN pós-ICA, SA-SDR+PIT, fase da mistura crua</strong></td>
+<td><strong>10.43 ± 1.98 dB</strong></td>
+<td><strong>17.60 ± 2.36 dB</strong></td>
 </tr>
 <tr>
 <td>CNN (dados crus), SA-SDR+PIT, raso (4 blocos)</td>
-<td>10.13 ± 2.06 dB</td>
-<td>17.30 ± 2.34 dB</td>
+<td>9.57 ± 2.04 dB</td>
+<td>16.57 ± 2.26 dB</td>
 </tr>
 <tr>
 <td>CNN (dados crus), MSE</td>
 <td>8.89 ± 1.99 dB</td>
 <td>16.01 ± 2.19 dB</td>
-</tr>
-<tr>
-<td><strong>CNN pós-ICA, SA-SDR+PIT, fase da mistura crua</strong></td>
-<td><strong>11.24 ± 1.74 dB</strong></td>
-<td><strong>17.62 ± 2.41 dB</strong></td>
 </tr>
 <tr>
 <td>Integrado (ICA→CNN, sem retreino)</td>
@@ -376,47 +439,55 @@ matemática do ICA nesse cenário sintético ideal.</p>
 <td>17.66 ± 9.43 dB</td>
 </tr>
 <tr>
-<td>CNN pós-ICA, SA-SDR+PIT, residual</td>
-<td>-1.69 ± 3.15 dB</td>
-<td>-23.69 ± 5.24 dB</td>
-</tr>
-<tr>
-<td>CNN pós-ICA, SA-SDR+PIT, dataset reordenado</td>
-<td>-7.70 ± 0.73 dB</td>
-<td>-2.65 ± 5.41 dB</td>
-</tr>
-<tr>
 <td>CNN pós-ICA, SA-SDR+PIT (ordem original)</td>
 <td>-18.62 ± 23.77 dB</td>
 <td>25.17 ± 17.70 dB</td>
 </tr>
+<tr>
+<td>CNN pós-ICA, SA-SDR+PIT, residual</td>
+<td>-8.62 ± 0.85 dB</td>
+<td>-2.51 ± 5.14 dB</td>
+</tr>
+<tr>
+<td>CNN pós-ICA, SA-SDR+PIT, dataset reordenado</td>
+<td>13.16 ± 1.01 dB</td>
+<td>-22.20 ± 5.29 dB</td>
+</tr>
 </tbody>
 </table>
-<h2>9. Conclusões para o relatório</h2>
+<p><em>(As duas últimas linhas são as instáveis entre execuções — ver seção 8. O valor de "dataset
+reordenado" mostrado aqui é de uma execução específica; outra rodada poderia dar o oposto por
+instrumento.)</em></p>
+<h2>10. Conclusões para o relatório</h2>
 <ol>
 <li><strong>SA-SDR + PIT é uma melhoria real e validada</strong> para a CNN treinada na mistura crua — supera o
    MSE nos dois instrumentos, desde que treinada por épocas suficientes (a superfície de
    otimização é mais difícil que a do MSE em máscara).</li>
 <li><strong>A causa raiz de a CNN "destruir" a saída do ICA era, majoritariamente, a fase usada na
    reconstrução durante o treino, não a arquitetura.</strong> Conexões residuais (sugestão dos
-   professores) deram um resultado misto (melhoraram o trompete, colapsaram o violino). Trocar a
-   fase da própria saída do ICA pela fase da mistura crua original (hipótese própria, testada
-   depois por ordem hierárquica) resolveu o problema de forma decisiva: 11.24/17.62 dB, superando
-   inclusive a CNN em dados crus.</li>
+   professores) deram um resultado instável entre execuções. Trocar a fase da própria saída do ICA
+   pela fase da mistura crua original (hipótese própria, testada depois por ordem hierárquica)
+   resolveu o problema de forma decisiva e <strong>estável</strong>: ~10.4/17.6 dB, competitivo com a CNN em
+   dados crus, reproduzido de forma consistente em duas execuções independentes.</li>
 <li><strong>O processo de diagnóstico em si é um resultado científico defensável</strong>: da inconsistência de
-   ordem dos canais do ICA (desvio padrão de ~24 dB para 0.73 dB) até a causa da fase (desvio
-   padrão final de ~2 dB, SDR positivo e competitivo), cada etapa eliminou uma hipótese concreta
+   ordem dos canais do ICA, à causa da fase, até um bug de checkpoint que mascarava a real
+   instabilidade dos pipelines que usam a fase do ICA — cada etapa eliminou uma hipótese concreta
    com dados, em vez de "tentar mais uma coisa".</li>
-<li><strong>Recomendação prática</strong>: a CNN pós-ICA com fase da mistura crua é hoje a melhor variante da
+<li><strong>Estabilidade entre execuções é, por si, um critério de avaliação</strong>: os pipelines que
+   reconstroem com a fase da própria saída do ICA (dataset reordenado, residual) produzem
+   resultados que variam drasticamente entre execuções — um instrumento "rouba" o desempenho do
+   outro de forma aparentemente aleatória. Isso os torna pouco confiáveis mesmo quando, por sorte,
+   uma execução específica dá um número bom. A fase da mistura crua não sofre disso.</li>
+<li><strong>Recomendação prática</strong>: a CNN pós-ICA com fase da mistura crua é a melhor variante estável da
    integração ICA→CNN, competitiva com a CNN em dados crus; o ICA sozinho continua superior em
    valor absoluto neste cenário sintético sem ruído, mas a integração deixou de ser uma piora
-   drástica para se tornar uma abordagem válida.</li>
-<li><strong>Aumentar a arquitetura da CNN (mais camadas) não fecha a distância pro ICA</strong> (+0.10 dB,
-   dentro do ruído) — evidência de que a vantagem do ICA nesse cenário sintético é estrutural
-   (mistura linear/instantânea/sem ruído, o caso ideal pra ICA), não uma limitação de capacidade
-   da rede.</li>
+   drástica para se tornar uma abordagem válida e reprodutível.</li>
+<li><strong>Aumentar a arquitetura da CNN (mais camadas) não fecha a distância pro ICA</strong> (~0.4-1 dB de
+   diferença pro raso, dentro do que se espera de variação entre execuções) — evidência de que a
+   vantagem do ICA nesse cenário sintético é estrutural (mistura linear/instantânea/sem ruído, o
+   caso ideal pra ICA), não uma limitação de capacidade da rede.</li>
 </ol>
-<h2>10. Arquivos relevantes (para reprodutibilidade)</h2>
+<h2>11. Arquivos relevantes (para reprodutibilidade)</h2>
 <ul>
 <li><code>treino.py</code>, <code>dataset.py</code> — implementação de SA-SDR + PIT, <code>ModeloBSS_Residual</code> (conexões
   residuais), <code>ModeloBSS_Profundo</code> (arquitetura mais profunda), fase de referência
@@ -428,10 +499,13 @@ matemática do ICA nesse cenário sintético ideal.</p>
 <li><code>treino_pos_ica_residual.py</code> — Etapa 1, conexões residuais</li>
 <li><code>treino_pos_ica_fase_crua.py</code> — Etapa 2, fase da mistura crua (resultado final decisivo)</li>
 <li><code>treino_profundo.py</code> — treino da arquitetura mais profunda (dados crus)</li>
+<li><code>retreinar_gap_relevante.py</code>, <code>reavaliar_gap_relevante.py</code> — bateria de retreino/reavaliação
+  depois da correção do bug de checkpoint (seção 8)</li>
 <li><code>diagnostico_permutacao_pos_ica.py</code>, <code>inspecionar_mascaras_pos_ica.py</code> — scripts de diagnóstico</li>
 <li><code>integracaoDosMet.py</code>, <code>avaliar_lote.py</code>, <code>avaliar_pos_ica_lote.py</code>, <code>avaliar_sasdr.py</code> —
   avaliação em lote (<code>mir_eval</code>), com suporte a fase de referência</li>
-<li><code>resultados_*.csv</code> — resultados por amostra de cada variante testada</li>
+<li><code>resultados/</code> — resultados por amostra de cada variante testada</li>
+<li><code>modelos/</code>, <code>historicos_de_treinamento/</code> — checkpoints e logs de treino organizados por pasta</li>
 </ul>
 </body>
 </html>

@@ -305,6 +305,9 @@ def treinar_modelo(folder_path=r".\dataset_final", caminho_modelo="modelos/model
         }, caminho_checkpoint)
 
     # 3. Fase de Teste Final (A prova de fogo)
+    # Recarrega o melhor checkpoint salvo (pode não ser o da última época treinada)
+    # para que a loss de teste reportada corresponda ao modelo realmente salvo em disco.
+    modelo.load_state_dict(torch.load(caminho_modelo, map_location=device, weights_only=True))
     print("Iniciando avaliação final no conjunto de Teste (áudios inéditos)...")
     modelo.eval()
     loss_teste_acumulada = 0.0
